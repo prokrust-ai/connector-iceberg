@@ -1,0 +1,11 @@
+Prokrust Apache Iceberg connector
+Copyright 2026 Prokrust contributors
+
+This distribution includes a modified copy of Apache Iceberg Rust.
+See vendor/iceberg-0.10.1/PROKRUST_PATCH.md for the change.
+
+Apache Iceberg Rust
+Copyright 2023-2026 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).

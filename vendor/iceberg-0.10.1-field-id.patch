@@ -1,0 +1,13 @@
+--- a/src/arrow/record_batch_transformer.rs
++++ b/src/arrow/record_batch_transformer.rs
+@@ -450,7 +450,9 @@
+             .iter()
+             .zip(target_schema.fields().iter())
+         {
+-            if source_field.data_type() != target_field.data_type()
++            if source_field.metadata().get(PARQUET_FIELD_ID_META_KEY)
++                != target_field.metadata().get(PARQUET_FIELD_ID_META_KEY)
++                || source_field.data_type() != target_field.data_type()
+                 || source_field.is_nullable() != target_field.is_nullable()
+             {
+                 return SchemaComparison::Different;
