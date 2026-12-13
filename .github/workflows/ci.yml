@@ -35,6 +35,7 @@ jobs:
               - 'vendor/**'
               - 'scripts/check.sh'
             admission:
+              - 'Cargo.toml'
               - 'charts/connector-*/{Chart.yaml,values.yaml,values.schema.json}'
               - 'charts/connector-*/templates/{protection.yaml,_helpers.tpl}'
               - 'scripts/{check.sh,package-descriptor.py}'
@@ -60,7 +61,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: azure/setup-helm@v5.1.0
-        if: steps.paths.outputs.chart == 'true' || steps.paths.outputs.crds == 'true' || steps.paths.outputs.reference == 'true'
+        if: steps.paths.outputs.chart == 'true' || steps.paths.outputs.crds == 'true' || steps.paths.outputs.reference == 'true' || steps.paths.outputs.admission == 'true'
         with:
           version: v3.19.0
       - name: Install the pinned Rust toolchain
