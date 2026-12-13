@@ -54,7 +54,7 @@ The provider bounds metadata, native decode, delete state, batch size and descri
 ## Build and check
 
 Use Rustup with the toolchain in `rust-toolchain.toml`, Git, CMake, a C/C++
-toolchain, Python 3.12 or later, and Helm 3.19. The tests use local fixtures.
+toolchain, Python 3.12 or later, Go 1.23 or later, and Helm 3.19. The tests use local fixtures.
 Cargo fetches the [connector SDK](https://github.com/prokrust-ai/connector-sdk)
 and protocol at the exact public revision in `Cargo.lock`.
 
@@ -66,6 +66,11 @@ docker build --target runtime --build-arg PROKRUST_BUILD_VERSION=1.0.0-dev -t co
 The check runs formatting, Clippy, locked tests and chart renders. The Docker
 image runs the connector runtime by default. Pass `controller` for controller
 mode. Running either mode requires the corresponding installation resources.
+
+Use `sh scripts/check.sh admission` to exercise the rendered policies against
+the Go tests from the locked SDK. Reference checks compare the rendered CRD,
+descriptor and committed SDK catalog without recompiling the controller.
+CI leaves Dockerfile and binary finalizer validation to the release build.
 
 ## Contribute
 
