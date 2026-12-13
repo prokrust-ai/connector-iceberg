@@ -2,20 +2,42 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-cargo fmt -- --check
-cargo clippy --all-targets --all-features --locked -- -D warnings
-cargo test --all-targets --all-features --locked
-python3 vendor/verify_iceberg.py
+# With no arguments, run the complete local suite.
+if [ "$#" -eq 0 ]; then set -- rust crds chart reference; fi
+rust=false crds=false chart=false reference=false
+for check do
+    case "$check" in
+        rust) rust=true ;;
+        crds) crds=true ;;
+        chart) chart=true ;;
+        reference) reference=true ;;
+        *) echo "Unknown check: $check" >&2; exit 2 ;;
+    esac
+done
 
+if "$rust"; then
+    cargo fmt -- --check
+    cargo clippy --all-targets --all-features --locked -- -D warnings
+    cargo test --all-targets --all-features --locked
+    python3 vendor/verify_iceberg.py
+fi
+if "$crds"; then
+    helm lint charts/prokrust-iceberg-crds --strict
+    helm template connector-iceberg-crds charts/prokrust-iceberg-crds --namespace connector-check > /dev/null
+fi
+if ! "$chart" && ! "$reference"; then exit 0; fi
+
+set --
+if "$reference"; then set -- --check-reference; fi
 output=$(mktemp -d)
 trap 'rm -rf "$output"' 0
 release=1.0.0-rc.1
 image_digest=sha256:1111111111111111111111111111111111111111111111111111111111111111
 image="ar.prokrust.io/prokrust/connector-iceberg@$image_digest"
-descriptor_digest=$(python3 scripts/package-descriptor.py --check-reference --release "$release" \
+descriptor_digest=$(python3 scripts/package-descriptor.py "$@" --release "$release" \
     --runtime-digest "$image_digest" --controller-digest "$image_digest" --output "$output")
-helm lint charts/prokrust-iceberg-crds --strict
-helm template connector-iceberg-crds charts/prokrust-iceberg-crds --namespace connector-check > "$output/crds.yaml"
+if ! "$chart"; then exit 0; fi
+
 set -- --set-string controllerImage="$image" --set-string runtimeImage="$image" \
     --set-string descriptorDigest="$descriptor_digest"
 helm package charts/connector-iceberg --destination "$output" --version "$release" --app-version "$release"
@@ -25,7 +47,9 @@ helm template connector-iceberg "$output/connector-iceberg-$release.tgz" \
 # Exercise both the opted-in manager policy and its packaged values schema.
 helm template connector-iceberg "$output/connector-iceberg-$release.tgz" \
     --namespace connector-check "$@" --set-json 'runtimeServiceAccountManagers={"workspace":["installer"]}' \
-    > "$output/account-manager.yaml"
+    --set-json 'workspaceRbacBindings=["workspace","another"]' > "$output/account-manager.yaml"
+grep -Fq '\"workspaceRbacBindings\":[]' "$output/controller.yaml"
+grep -Fq '\"workspaceRbacBindings\":[\"workspace\",\"another\"]' "$output/account-manager.yaml"
 grep -Fq 'request.userInfo.username in variables.runtimeServiceAccountManagers[request.namespace]' "$output/account-manager.yaml"
 if grep -Fq 'variables.runtimeServiceAccountManagers' "$output/controller.yaml"; then
     echo 'manager policy unexpectedly enabled by default' >&2
